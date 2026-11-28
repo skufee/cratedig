@@ -19,7 +19,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -27,6 +26,8 @@ import urllib.request
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+
+from .util import spawn
 
 UPDATE_MANIFEST_NAME = "update-manifest.json"
 _HASH_FIELD = "manifest_sha256"
@@ -366,7 +367,7 @@ def verify_signature(
     sig_path: str | os.PathLike[str],
     pubkey: str = MINISIGN_PUBKEY,
     *,
-    runner=subprocess.run,
+    runner=spawn.run,
 ) -> None:
     """Verify ``file_path`` against ``sig_path`` with the embedded minisign key.
 
@@ -587,7 +588,7 @@ def apply_dmg_update(
         raise UpdateError("dmg apply is only supported on macOS")
     root = app_root or app_bundle_root()
     mount = Path(tempfile.mkdtemp(prefix="cratedig-dmg-"))
-    proc = subprocess.run(
+    proc = spawn.run(
         ["hdiutil", "attach", str(dmg_path), "-nobrowse", "-mountpoint", str(mount)],
         capture_output=True,
         text=True,
@@ -599,13 +600,13 @@ def apply_dmg_update(
     if not src_app.is_dir():
         apps = sorted(mount.glob("*.app"))
         if not apps:
-            subprocess.run(["hdiutil", "detach", str(mount)], capture_output=True)
+            spawn.run(["hdiutil", "detach", str(mount)], capture_output=True)
             raise UpdateError("no .app found inside the update dmg")
         src_app = apps[0]
 
     helper = Path(tempfile.gettempdir()) / "cratedig-apply-dmg.sh"
     _write_dmg_restart_helper(helper, root, mount, src_app)
-    subprocess.Popen(
+    spawn.popen(
         ["/bin/bash", str(helper), str(os.getpid())],
         start_new_session=True,
     )
@@ -634,7 +635,7 @@ def apply_update(
 
     helper = Path(tempfile.gettempdir()) / "cratedig-apply-update.sh"
     _write_restart_helper(helper, root, staged, list(manifest.deletions))
-    subprocess.Popen(
+    spawn.popen(
         ["/bin/bash", str(helper), str(os.getpid())],
         start_new_session=True,
     )
