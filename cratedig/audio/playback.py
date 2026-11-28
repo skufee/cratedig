@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from ..paths import ffmpeg_path, ffplay_path
+from ..util import spawn
 
 
 def level_gain_db(ref_loudness: float, target_loudness: float) -> float:
@@ -132,7 +133,7 @@ def decode_waveform_mono_samples(
         str(sample_rate),
         "pipe:1",
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    proc = spawn.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(err or "ffmpeg failed to decode audio")
@@ -256,7 +257,7 @@ def decode_waveform_data(
         str(sample_rate),
         "pipe:1",
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    proc = spawn.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(err or "ffmpeg failed to decode audio")
@@ -406,7 +407,7 @@ def decode_waveform(path: str | Path, *, width: int = 80, max_seconds: int = 45)
         "8000",
         "pipe:1",
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+    proc = spawn.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
     if proc.returncode != 0:
         err = proc.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(err or "ffmpeg failed to decode audio")
@@ -459,7 +460,7 @@ class AudioPlayer:
         if gain_db is not None and gain_db != 0.0:
             cmd += ["-af", f"volume={gain_db}dB"]
         cmd.append(str(target))
-        self._proc = subprocess.Popen(
+        self._proc = spawn.popen(
             cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
